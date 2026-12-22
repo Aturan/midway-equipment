@@ -1,0 +1,60 @@
+name: Publish Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号，例如 v2.0.1'
+        required: true
+        type: string
+      prerelease:
+        description: '预发布（不推送到稳定版客户端）'
+        type: boolean
+        default: false
+      notes:
+        description: '补充说明（可选）'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: publish-windows
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    environment: release
+    permissions:
+      contents: write
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.25.0
+      - name: Validate version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: ./scripts/version.ps1 -Version $env:VERSION
+      - run: rustup update stable --no-self-update
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build and sign NSIS installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri build --ci --config build-version.json -- --locked
+      - name: Publish signed assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+          PREVIEW: ${{ inputs.prerelease }}
+        run: ./scripts/publish.ps1

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+*.key
+*.key.*
+*.pem
+*.dpapi
+.env*
+*.log
+/release-out/
+/build-version.json
