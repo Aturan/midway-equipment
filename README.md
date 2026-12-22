@@ -6,22 +6,21 @@ Windows、macOS 和 Linux 桌面应用。Tauri 2 和 Rust 负责窗口及全局�
 
 ## 开发和构建
 
-安装 Rust stable、Node.js 24、pnpm 11.25.0 及 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。在仓库根目录运行以下命令。
+安装 GNU Make（Windows 可运行 `winget install ezwinports.make --scope user`，然后重新打开终端）、Rust stable、Node.js 24、pnpm 11.25.0 及 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。在仓库根目录运行以下命令。
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm tauri dev --release
+make install
+make dev
 ```
 
 开发服务器监听 127.0.0.1:1420。修改前端和配方数据会热更新，修改 Rust 会重新编译并重启。
 
 ```sh
-cargo test --locked --manifest-path xtask/Cargo.toml
-cargo test --release --locked --manifest-path src-tauri/Cargo.toml
-cargo xtask build
+make test
+make build
 ```
 
-默认按本机平台打包到 release-out 下的对应子目录。可以用 cargo xtask build windows 等命令显式指定本机平台。工具会检查系统及架构。跨系统出包可在 [Desktop build](https://github.com/Aturan/midway-equipment/actions/workflows/build.yml) 点 Run workflow，选择单个平台或 all。推送到 main 和提交 PR 默认测试全部目标。构建完成后从 Artifacts 下载。
+Makefile 调用 Tauri CLI 完成前端构建、Rust 编译和安装包生成，格式由 src-tauri/tauri.*.conf.json 指定。默认按本机平台打包到 release-out 下的对应子目录。可以用 make build PLATFORM=windows 等命令显式指定本机平台。工具会检查系统及架构。跨系统出包可在 [Desktop build](https://github.com/Aturan/midway-equipment/actions/workflows/build.yml) 点 Run workflow，选择单个平台或 all。推送到 main 和提交 PR 默认测试全部目标。构建完成后从 Artifacts 下载。
 
 | 参数 | 构建环境 | 产物 |
 | --- | --- | --- |
@@ -37,11 +36,11 @@ Linux 下载后需要赋予 AppImage 执行权限。macOS 默认使用本地临�
 1. 在 [Publish desktop release](https://github.com/Aturan/midway-equipment/actions/workflows/release.yml) 选择 Run workflow 和 main 分支。
 2. 选择平台。建议正式发布选择 all，单平台发布生成的更新清单仅包含所选平台。
 3. 输入版本号，例如 2.0.0 或 v2.0.0。后续版本需高于所有已有版本标签。可选填说明或勾选预发布。
-4. 各平台运行 cargo xtask sign，随后统一执行 cargo xtask publish 生成一个标签、Release、更新日志及 latest.json。预发布不更新稳定版渠道。
+4. 各平台运行 make sign，随后统一执行 make publish 生成一个标签、Release、更新日志及 latest.json。预发布不更新稳定版渠道。
 
 release 环境仅开放 main，配置 TAURI_SIGNING_PRIVATE_KEY 与 TAURI_SIGNING_PRIVATE_KEY_PASSWORD 两个密钥。更新签名与系统代码签名相互独立。妥善备份私钥，避免旧客户端无法升级。
 
-本地签名测试需设置 RELEASE_VERSION 和上述签名变量。执行 cargo xtask sign windows 后，设置 GITHUB_REPOSITORY、GITHUB_SHA，运行 cargo xtask dry-run windows 检查清单和发布参数。dry-run 不会创建标签或发布。正式发布使用 GitHub CLI 与 GH_TOKEN，另支持 NOTES 和 PREVIEW 环境变量。
+本地签名测试需设置 RELEASE_VERSION 和上述签名变量。执行 make sign PLATFORM=windows 后，设置 GITHUB_REPOSITORY、GITHUB_SHA，运行 make dry-run PLATFORM=windows 检查清单和发布参数。dry-run 不会创建标签或发布。正式发布使用 GitHub CLI 与 GH_TOKEN，另支持 NOTES 和 PREVIEW 环境变量。
 
 正式版启动时检查最新稳定版，也可点击顶栏下载图标。发布首个稳定版前更新清单不可用。用户确认后下载并验证签名，安装后重启。Windows 便携版更新转为安装版。开发模式不自动更新。
 

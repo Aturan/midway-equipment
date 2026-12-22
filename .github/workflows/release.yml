@@ -42,10 +42,12 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/prepare
       - name: Sign updater package
+        shell: bash
         env:
+          PLATFORM: ${{ matrix.platform }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: cargo xtask sign ${{ matrix.platform }}
+        run: make sign
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}
@@ -61,6 +63,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
       - uses: actions/download-artifact@v6
         with:
           path: release-out
@@ -69,4 +74,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ inputs.notes }}
           PREVIEW: ${{ inputs.prerelease }}
-        run: cargo xtask publish ${{ inputs.platform }}
+          PLATFORM: ${{ inputs.platform }}
+        run: make publish
