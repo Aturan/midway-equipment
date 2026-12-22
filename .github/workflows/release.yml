@@ -1,12 +1,7 @@
-name: Publish desktop release
+name: Publish Windows release
 on:
   workflow_dispatch:
     inputs:
-      platform:
-        type: choice
-        description: 发布平台
-        options: [all, windows, macos, macos-intel, linux]
-        default: all
       version:
         description: '版本号，例如 v2.0.1'
         required: true
@@ -19,21 +14,17 @@ on:
         description: '补充说明（可选）'
         type: string
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: publish-desktop
   cancel-in-progress: false
 env:
   RELEASE_VERSION: ${{ inputs.version }}
 jobs:
-  package:
+  publish:
     if: github.ref == 'refs/heads/main'
     environment: release
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: ${{ fromJSON(inputs.platform == 'all' && '["windows","macos","macos-intel","linux"]' || format('["{0}"]', inputs.platform)) }}
-    runs-on: ${{ fromJSON('{"windows":"windows-2025","macos":"macos-15","macos-intel":"macos-15-intel","linux":"ubuntu-24.04"}')[matrix.platform] }}
+    runs-on: windows-2025
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
@@ -44,35 +35,13 @@ jobs:
       - name: Sign updater package
         shell: bash
         env:
-          PLATFORM: ${{ matrix.platform }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: make sign
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.platform }}
-          path: release-out/${{ matrix.platform }}/
-          if-no-files-found: error
-  publish:
-    needs: package
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@v6
-        with:
-          path: release-out
-      - name: Publish one release with all selected platforms
+      - name: Publish signed Windows assets
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ inputs.notes }}
           PREVIEW: ${{ inputs.prerelease }}
-          PLATFORM: ${{ inputs.platform }}
         run: make publish

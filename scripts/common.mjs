@@ -1,21 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
-export const targets = {
-  windows: { host: 'win32-x64', key: 'windows-x86_64', dir: 'nsis', suffix: '-setup.exe' },
-  linux: { host: 'linux-x64', key: 'linux-x86_64', dir: 'appimage', suffix: '.AppImage' },
-  macos: { host: 'darwin-arm64', key: 'darwin-aarch64', dir: 'macos', suffix: '.app.tar.gz' },
-  'macos-intel': { host: 'darwin-x64', key: 'darwin-x86_64', dir: 'macos', suffix: '.app.tar.gz' },
-}
-
-export function nativePlatform(request = process.env.PLATFORM) {
-  const host = process.platform + '-' + process.arch
-  const name = Object.keys(targets).find(k => targets[k].host === host)
-  if (!name || (request && request !== 'native' && request !== name))
-    throw Error(`Cannot package ${request} on ${host}. Select a matching GitHub Actions runner.`)
-  return name
-}
-
 export function parseVersion(raw) {
   const value = (raw ?? '').replace(/^v/, '')
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value) ||
@@ -37,10 +22,10 @@ export function releaseVersion() {
   return version
 }
 
-export function files(name, version) {
-  const { key, suffix } = targets[name]
-  const installer = `MidwayEquipment-${version}-${key}${suffix}`
-  return { installer, signature: installer + '.sig', portable: `MidwayEquipment-${version}-portable.exe` }
+export function files(version) {
+  const prefix = 'release-out/MidwayEquipment-' + version
+  const installer = prefix + '-x64-setup.exe'
+  return { installer, signature: installer + '.sig', portable: prefix + '-portable.exe' }
 }
 
 export const releaseFlags = preview => preview ? ['--prerelease', '--latest=false'] : ['--latest']

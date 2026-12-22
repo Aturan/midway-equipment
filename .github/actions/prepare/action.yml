@@ -9,18 +9,12 @@ runs:
     - uses: pnpm/action-setup@v6
       with:
         version: 11.25.0
-    - if: runner.os == 'Linux'
-      shell: bash
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev
     - shell: bash
       run: rustup update stable --no-self-update
     - uses: Swatinem/rust-cache@v2
       with:
         workspaces: src-tauri
-    - if: runner.os == 'Windows'
-      shell: bash
+    - shell: bash
       run: command -v make || choco install make -y
     - shell: bash
       run: |

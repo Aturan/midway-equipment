@@ -1,32 +1,24 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { files, nativePlatform, releaseFlags, releaseVersion, targets } from './common.mjs'
+import { files, releaseFlags, releaseVersion } from './common.mjs'
 
 const action = process.argv[2]
 if (!['dry-run', 'publish'].includes(action)) throw Error('Expected dry-run or publish')
 const publish = action === 'publish'
-const { PLATFORM, GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, NOTES, PREVIEW } = process.env
+const { GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, NOTES, PREVIEW } = process.env
 if (!repo || !sha) throw Error('Set GITHUB_REPOSITORY and GITHUB_SHA')
 const version = releaseVersion()
 const tag = 'v' + version
-const selected = PLATFORM === 'all' ? Object.keys(targets) :
-  [!PLATFORM || PLATFORM === 'native' ? nativePlatform() : PLATFORM]
-const platforms = {}
-const assets = []
-for (const name of selected) {
-  if (!Object.hasOwn(targets, name)) throw Error('Unknown platform ' + name)
-  const dir = join('release-out', name)
-  const { installer, signature, portable } = files(name, version)
-  const sig = readFileSync(join(dir, signature), 'utf8').trim()
-  if (!sig) throw Error('Missing signature for ' + name)
-  platforms[targets[name].key] = {
+const { installer, signature, portable } = files(version)
+const sig = readFileSync(signature, 'utf8').trim()
+if (!sig) throw Error('Missing Windows updater signature')
+const platforms = {
+  'windows-x86_64': {
     signature: sig,
-    url: `https://github.com/${repo}/releases/download/${tag}/${installer}`,
-  }
-  assets.push(join(dir, installer), join(dir, signature))
-  if (name === 'windows') assets.push(join(dir, portable))
+    url: 'https://github.com/' + repo + '/releases/download/' + tag + '/' + installer.split('/').pop(),
+  },
 }
+const assets = [installer, signature, portable]
 for (const path of assets) {
   const stat = statSync(path)
   if (!stat.isFile() || !stat.size) throw Error('Invalid package ' + path)

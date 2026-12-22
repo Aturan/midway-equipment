@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
-import { baseline, nativePlatform, releaseVersion } from './common.mjs'
+import { baseline, releaseVersion } from './common.mjs'
 
-nativePlatform()
+if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Windows x64 required')
 const signed = process.argv[2] === 'sign'
 if (signed && !process.env.TAURI_SIGNING_PRIVATE_KEY) throw Error('Missing updater private key')
 const version = signed ? releaseVersion() : baseline

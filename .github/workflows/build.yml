@@ -1,28 +1,18 @@
-name: Desktop build
+name: Windows build
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      platform:
-        type: choice
-        description: 构建平台
-        options: [all, windows, macos, macos-intel, linux]
-        default: all
 permissions:
   contents: read
 concurrency:
-  group: build-${{ github.ref }}-${{ inputs.platform || 'all' }}
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: ${{ fromJSON((!inputs.platform || inputs.platform == 'all') && '["windows","macos","macos-intel","linux"]' || format('["{0}"]', inputs.platform)) }}
-    runs-on: ${{ fromJSON('{"windows":"windows-2025","macos":"macos-15","macos-intel":"macos-15-intel","linux":"ubuntu-24.04"}')[matrix.platform] }}
+    runs-on: windows-2025
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
@@ -30,11 +20,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/prepare
       - shell: bash
-        env:
-          PLATFORM: ${{ matrix.platform }}
         run: make build
       - uses: actions/upload-artifact@v7
         with:
-          name: midway-${{ matrix.platform }}
+          name: midway-windows-x64
           if-no-files-found: error
-          path: release-out/${{ matrix.platform }}/
+          path: release-out/*.exe
