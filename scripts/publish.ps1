@@ -29,8 +29,12 @@ Copy-Item "$target/release/midway_equipment.exe" "release-out/MidwayEquipment-$v
         url = "https://github.com/$repo/releases/download/$tag/$name"
     }}
 } | ConvertTo-Json -Depth 5 | Set-Content release-out/latest.json -Encoding utf8NoBOM
+$assets = @("release-out/$name", "release-out/$name.sig", "release-out/MidwayEquipment-$version-portable.exe", "release-out/latest.json")
+foreach ($asset in $assets) {
+    if (!(Test-Path -LiteralPath $asset -PathType Leaf)) { throw "发布文件缺失 $asset" }
+}
 if ($DryRun) { return }
 $notes | Set-Content release-out/notes.md -Encoding utf8NoBOM
-$assets = (Get-ChildItem release-out -File -Exclude notes.md).FullName
+
 $flags = if ($env:PREVIEW -eq 'true') { @('--prerelease','--latest=false') } else { @('--latest') }
 gh release create $tag @assets --repo $repo --target $env:GITHUB_SHA --title "迷乱奇境装备合成图 $tag" --notes-file release-out/notes.md @flags
