@@ -1,40 +1,37 @@
-name: Windows build
+name: Desktop build
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        description: 构建平台
+        options: [all, windows, macos, macos-intel, linux]
+        default: all
 permissions:
   contents: read
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ inputs.platform || 'all' }}
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: windows-2025
-    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON((!inputs.platform || inputs.platform == 'all') && '["windows","macos","macos-intel","linux"]' || format('["{0}"]', inputs.platform)) }}
+    runs-on: ${{ fromJSON('{"windows":"windows-2025","macos":"macos-15","macos-intel":"macos-15-intel","linux":"ubuntu-24.04"}')[matrix.platform] }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11.25.0
-      - run: rustup update stable --no-self-update
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-      - run: pnpm install --frozen-lockfile
-      - run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
-      - run: pnpm tauri build --ci --config scripts/unsigned.json -- --locked
+      - uses: ./.github/actions/prepare
+      - run: cargo xtask build ${{ matrix.platform }}
       - uses: actions/upload-artifact@v7
         with:
-          name: midway-windows-x64
+          name: midway-${{ matrix.platform }}
           if-no-files-found: error
-          path: |
-            src-tauri/target/release/midway_equipment.exe
-            src-tauri/target/release/bundle/nsis/*.exe
+          path: release-out/${{ matrix.platform }}/

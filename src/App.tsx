@@ -299,7 +299,7 @@ function chord(event: KeyboardEvent) {
   const physical = event.code.replace(/^(?:Key|Digit)/, '');
   const allowed = /^(?:[A-Z0-9]|F(?:[1-9]|1[0-9]|2[0-4])|Arrow(?:Up|Down|Left|Right)|Space|Home|End|PageUp|PageDown|Insert|Delete|Backspace|Enter|Tab|Numpad[0-9])$/;
   if (!allowed.test(physical)) return '';
-  return [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift', event.metaKey && 'Win', physical].filter(Boolean).join('+');
+  return [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift', event.metaKey && (/Mac/.test(navigator.platform) ? 'Cmd' : 'Super'), physical].filter(Boolean).join('+');
 }
 
 function SettingsDialog({ preferences, capture, onClose, openSources, onChange }: {

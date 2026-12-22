@@ -1773,6 +1773,7 @@ dependencies = [
 name = "midway_equipment"
 version = "2.0.0"
 dependencies = [
+ "dirs",
  "serde",
  "serde_json",
  "tauri",

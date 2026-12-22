@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { Download } from 'lucide-react';
@@ -49,6 +50,7 @@ export function UpdateControl() {
         }
         if (message.event === 'Finished') setStatus('正在验证签名并启动安装程序…');
       }, { timeout: 180000 });
+      await invoke('restart_after_update');
     } catch {
       setStatus('更新未完成，请检查网络或安装包签名后重试。');
       setBusy(false);
@@ -70,7 +72,7 @@ export function UpdateControl() {
         </DialogHeader>
         {update && <>
           <p className="max-h-[40vh] overflow-auto whitespace-pre-wrap text-sm break-words">{update.body || '暂无更新说明。'}</p>
-          <p className="text-sm text-muted-foreground">安装时将关闭应用并在完成后重新启动。便携版将改用安装版。</p>
+          <p className="text-sm text-muted-foreground">安装时将关闭应用并在完成后重新启动。Windows 便携版将改用安装版。</p>
         </>}
         {status && <p role="status" className="text-sm">{status}</p>}
         <DialogFooter>

@@ -1,47 +1,49 @@
 # 迷乱奇境 · 装备合成图
 
-Windows x64 桌面应用。Tauri 2 和 Rust 负责窗口及全局快捷键。界面采用 React 19、shadcn/ui 和 Tailwind CSS，卡片、标签页、搜索、按钮和弹窗均使用框架组件。装备图标与配方打包在应用内，可离线查看。
+Windows、macOS 和 Linux 桌面应用。Tauri 2 和 Rust 负责窗口及全局快捷键。界面采用 React 19、shadcn/ui 和 Tailwind CSS，卡片、标签页、搜索、按钮和弹窗均使用框架组件。装备图标与配方打包在应用内，可离线查看。
 
-古董、基础件、配件三页直接显示对应的合成关系。点击卡片可查看多级路线、替代配方与卷轴费用。默认快捷键为 Ctrl+Alt+F8、Ctrl+Alt+F9、Ctrl+Alt+F10，可在设置中单独录制或清空。原有快捷键继续使用 Windows 本地应用数据目录的 MidwayEquipment/hotkeys.json。
+古董、基础件、配件三页直接显示对应的合成关系。点击卡片可查看多级路线、替代配方与卷轴费用。默认快捷键为 Ctrl+Alt+F8、Ctrl+Alt+F9、Ctrl+Alt+F10，可在设置中单独录制或清空。快捷键保存到系统本地数据目录中的 MidwayEquipment/hotkeys.json。Windows 继续沿用原有路径。Linux 全局快捷键依赖 X11，Wayland 会话可能受限。
 
-## 本地开发
+## 开发和构建
 
-需要 Windows WebView2、Rust MSVC、Node.js 24 和 pnpm 11.25.0。开发服务器只监听本机 127.0.0.1:1420。
+安装 Rust stable、Node.js 24、pnpm 11.25.0 及 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。在仓库根目录运行以下命令。
 
-```powershell
+```sh
 pnpm install --frozen-lockfile
 pnpm tauri dev --release
 ```
 
-- 修改 src 下的 React 组件和样式，Vite 会热更新窗口。
-- 修改 assets/items.json 会重新载入装备数据。输入无效时，保留当前已加载的有效数据。
-- 修改 src-tauri 下的 Rust 和配置会重新编译并启动桌面进程。
+开发服务器监听 127.0.0.1:1420。修改前端和配方数据会热更新，修改 Rust 会重新编译并重启。
 
-## 生产构建
-
-```powershell
-pnpm tauri build --no-bundle
+```sh
+cargo test --locked --manifest-path xtask/Cargo.toml
+cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+cargo xtask build
 ```
 
-生成的 Windows EXE 内嵌前端和装备数据，运行时需要 WebView2。Cargo 测试使用 `cargo test --manifest-path src-tauri/Cargo.toml --locked`。
+默认按本机平台打包到 release-out 下的对应子目录。可以用 cargo xtask build windows 等命令显式指定本机平台。工具会检查系统及架构。跨系统出包可在 [Desktop build](https://github.com/Aturan/midway-equipment/actions/workflows/build.yml) 点 Run workflow，选择单个平台或 all。推送到 main 和提交 PR 默认测试全部目标。构建完成后从 Artifacts 下载。
 
-## Windows 构建与发布
+| 参数 | 构建环境 | 产物 |
+| --- | --- | --- |
+| windows | Windows x64 | NSIS 安装包与便携 EXE |
+| macos | macOS Apple Silicon | .app.tar.gz |
+| macos-intel | macOS Intel | .app.tar.gz |
+| linux | Ubuntu 24.04 x64 | AppImage |
 
-推送到主分支或向主分支提交 PR 后，[Windows build](https://github.com/Aturan/midway-equipment/actions/workflows/build.yml) 会执行 Rust 测试、TypeScript 检查、Vite 构建和 NSIS 打包。可在运行页面的 Artifacts 下载测试用安装包与便携版。普通构建无需更新签名密钥。
+Linux 下载后需要赋予 AppImage 执行权限。macOS 默认使用本地临时签名，未做 Apple 公证。Windows 版本没有 Authenticode 发布者证书。
 
-1. 在 [Publish Windows release](https://github.com/Aturan/midway-equipment/actions/workflows/release.yml) 选择 Run workflow 和 main 分支。
-2. 输入版本号，例如 v2.0.1。首次可使用 v2.0.0，后续须高于已有版本标签。版本只覆盖本次构建，工作流不会修改源码版本。
-3. 可填写补充说明。选中预发布后，稳定版客户端不会收到此版本。每次发布都占用一个版本号。
-4. 工作流会测试、构建、签名并创建对应的标签和 [Release](https://github.com/Aturan/midway-equipment/releases)，附带自动生成的变更日志、安装包、便携版、安装包签名和 latest.json。
+## 手动发布与更新
 
-正式客户端启动时会自动检查最新稳定版，也可点击顶栏下载图标检查更新。发布首个稳定版之前，更新清单暂不可用。发现新版本后点击「下载并安装」，验证签名及版本后启动安装程序。便携版更新会转为当前用户的安装版，原便携 EXE 文件会保留。开发模式不会自动更新。
+1. 在 [Publish desktop release](https://github.com/Aturan/midway-equipment/actions/workflows/release.yml) 选择 Run workflow 和 main 分支。
+2. 选择平台。建议正式发布选择 all，单平台发布生成的更新清单仅包含所选平台。
+3. 输入版本号，例如 2.0.0 或 v2.0.0。后续版本需高于所有已有版本标签。可选填说明或勾选预发布。
+4. 各平台运行 cargo xtask sign，随后统一执行 cargo xtask publish 生成一个标签、Release、更新日志及 latest.json。预发布不更新稳定版渠道。
 
-### 发布维护
+release 环境仅开放 main，配置 TAURI_SIGNING_PRIVATE_KEY 与 TAURI_SIGNING_PRIVATE_KEY_PASSWORD 两个密钥。更新签名与系统代码签名相互独立。妥善备份私钥，避免旧客户端无法升级。
 
-- release 环境只允许 main 部署。两个环境密钥为 TAURI_SIGNING_PRIVATE_KEY（加密私钥内容）和 TAURI_SIGNING_PRIVATE_KEY_PASSWORD。私钥与密码应分别安全备份，避免丢失后旧客户端无法升级。
-- src-tauri/tauri.conf.json 只包含公钥及更新地址。更新签名用于 Tauri 安装包校验，不提供 Windows Authenticode 发布者证书。
-- 本地测试可运行 pnpm tauri build --ci --config scripts/unsigned.json -- --locked。正式发布使用工作流中指定的版本覆盖文件。签名构建完成后，运行 ./scripts/publish.ps1 -DryRun 可在 release-out 内检查清单和文件，不会创建标签或发布。需预先设置 GITHUB_REPOSITORY 为 Aturan/midway-equipment。
-- 安装版优先使用名字以 x64-setup.exe 结尾的文件。更新源为 [最新稳定版清单](https://github.com/Aturan/midway-equipment/releases/latest/download/latest.json)。
+本地签名测试需设置 RELEASE_VERSION 和上述签名变量。执行 cargo xtask sign windows 后，设置 GITHUB_REPOSITORY、GITHUB_SHA，运行 cargo xtask dry-run windows 检查清单和发布参数。dry-run 不会创建标签或发布。正式发布使用 GitHub CLI 与 GH_TOKEN，另支持 NOTES 和 PREVIEW 环境变量。
+
+正式版启动时检查最新稳定版，也可点击顶栏下载图标。发布首个稳定版前更新清单不可用。用户确认后下载并验证签名，安装后重启。Windows 便携版更新转为安装版。开发模式不自动更新。
 
 ## 参考
 

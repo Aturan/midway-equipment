@@ -26,13 +26,9 @@ impl Default for Preferences {
 
 impl Preferences {
     fn path() -> Result<PathBuf, String> {
-        std::env::var_os("LOCALAPPDATA")
-            .map(|dir| {
-                PathBuf::from(dir)
-                    .join("MidwayEquipment")
-                    .join("hotkeys.json")
-            })
-            .ok_or_else(|| "无法找到 Windows 本地应用数据目录。".into())
+        dirs::data_local_dir()
+            .map(|dir| dir.join("MidwayEquipment").join("hotkeys.json"))
+            .ok_or_else(|| "无法找到本地应用数据目录。".into())
     }
 
     fn load() -> Self {
@@ -65,11 +61,12 @@ impl Preferences {
             }
             let key = text
                 .trim()
+                .replace("Win+", "Super+")
                 .parse::<Shortcut>()
                 .map_err(|_| format!("{}的快捷键「{text}」无效。", TAB_NAMES[index]))?;
             if key.mods.is_empty() {
                 return Err(format!(
-                    "{}的快捷键需要包含 Ctrl、Alt、Shift 或 Win。",
+                    "{}的快捷键需要包含 Ctrl、Alt、Shift 或 Super / Command。",
                     TAB_NAMES[index]
                 ));
             }
@@ -234,6 +231,11 @@ async fn toggle_fullscreen(window: WebviewWindow) -> Result<bool, String> {
     Ok(next)
 }
 
+#[tauri::command]
+fn restart_after_update(app: AppHandle) {
+    app.restart();
+}
+
 fn main() {
     let shortcuts = tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, key, event| {
@@ -272,6 +274,7 @@ fn main() {
             bootstrap,
             save_hotkeys,
             set_topmost,
+            restart_after_update,
             toggle_fullscreen
         ])
         .run(tauri::generate_context!())
