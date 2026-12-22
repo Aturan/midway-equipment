@@ -36,5 +36,9 @@ foreach ($asset in $assets) {
 if ($DryRun) { return }
 $notes | Set-Content release-out/notes.md -Encoding utf8NoBOM
 
-$flags = if ($env:PREVIEW -eq 'true') { @('--prerelease','--latest=false') } else { @('--latest') }
+# Assign arrays directly so PowerShell does not unwrap a single flag into a string.
+$flags = @('--latest')
+if ($env:PREVIEW -eq 'true') {
+    $flags = @('--prerelease', '--latest=false')
+}
 gh release create $tag @assets --repo $repo --target $env:GITHUB_SHA --title "迷乱奇境装备合成图 $tag" --notes-file release-out/notes.md @flags
