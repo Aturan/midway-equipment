@@ -32,16 +32,47 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/prepare
-      - name: Sign updater package
+      - name: Validate version and enable updater signing in this checkout
+        id: version
         shell: bash
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const fs = require('node:fs')
+          const { execFileSync } = require('node:child_process')
+          const file = 'src-tauri/tauri.conf.json'
+          const config = JSON.parse(fs.readFileSync(file, 'utf8'))
+          const version = process.env.RELEASE_VERSION.replace(/^v/, '')
+          if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version) ||
+              version.split('.').some(n => Number(n) > 65535))
+            throw Error('Expected a version like 2.0.0 or v2.0.0')
+          const compare = other => version.localeCompare(other, 'en', { numeric: true })
+          if (compare(config.version) < 0) throw Error('Version below ' + config.version)
+          const tags = execFileSync('git', ['tag', '--list', 'v*'], { encoding: 'utf8' })
+          for (const tag of tags.split(/\r?\n/)) {
+            if (/^v\d+\.\d+\.\d+$/.test(tag) && compare(tag.slice(1)) <= 0)
+              throw Error('Version must exceed ' + tag)
+          }
+          config.version = version
+          config.bundle.createUpdaterArtifacts = true
+          fs.writeFileSync(file, JSON.stringify(config, null, 2))
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'tag=v' + version + '\n')
+          NODE
+      - name: Build, sign and publish Windows x64
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: make sign
-      - name: Publish signed Windows assets
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NOTES: ${{ inputs.notes }}
-          PREVIEW: ${{ inputs.prerelease }}
-        run: make publish
+        with:
+          tauriScript: pnpm tauri
+          args: --ci -- --locked
+          tagName: ${{ steps.version.outputs.tag }}
+          releaseName: 迷乱奇境装备合成图 ${{ steps.version.outputs.tag }}
+          releaseBody: ${{ inputs.notes }}
+          generateReleaseNotes: true
+          prerelease: ${{ inputs.prerelease }}
+          uploadPlainBinary: true
+          uploadUpdaterJson: true
+          uploadUpdaterSignatures: true
+          updaterJsonPreferNsis: true
+          releaseAssetNamePattern: 'MidwayEquipment-[version]-x64[setup][ext]'

@@ -19,10 +19,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/prepare
-      - shell: bash
-        run: make build
-      - uses: actions/upload-artifact@v7
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
         with:
-          name: midway-windows-x64
-          if-no-files-found: error
-          path: release-out/*.exe
+          tauriScript: pnpm tauri
+          args: --ci -- --locked
+          uploadWorkflowArtifacts: true
+          uploadPlainBinary: true
+          workflowArtifactNamePattern: 'MidwayEquipment-[version]-x64-[bundle]'

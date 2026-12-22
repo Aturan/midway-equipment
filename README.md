@@ -6,33 +6,31 @@ Windows x64 桌面应用。Tauri 2 和 Rust 负责窗口及全局快捷键。界
 
 ## 开发和构建
 
-安装 GNU Make（Windows 可运行 `winget install ezwinports.make --scope user`，然后重新打开终端）、Rust stable、Node.js 24、pnpm 11.25.0 及 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。在仓库根目录运行以下命令。
+安装 Rust stable、Node.js 24、pnpm 11.25.0 及 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。在仓库根目录运行以下命令。
 
 ```sh
-make install
-make dev
+pnpm install --frozen-lockfile
+pnpm tauri dev --release
 ```
 
 开发服务器监听 127.0.0.1:1420。修改前端和配方数据会热更新，修改 Rust 会重新编译并重启。
 
 ```sh
-make test
-make build
+cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+pnpm tauri build --ci -- --locked
 ```
 
-Makefile 调用 [Tauri CLI](https://v2.tauri.app/distribute/) 完成前端构建、Rust 编译和 NSIS 打包。Windows x64 安装包和便携 EXE 输出到 release-out 目录。更新签名与 Windows 发布者签名相互独立，当前没有 Authenticode 发布者证书。
+[Tauri CLI](https://v2.tauri.app/distribute/) 完成前端构建、Rust 编译和 NSIS 打包。默认在 `src-tauri/target/release/` 下生成便携版 `midway_equipment.exe`，安装包在其 `bundle/nsis/` 子目录。设置了 `CARGO_TARGET_DIR` 时，该目录替代 `src-tauri/target`。更新签名与 Windows 发布者签名相互独立，当前没有 Authenticode 发布者证书。
 
-推送到 main 和提交 PR 时，[Windows build](https://github.com/Aturan/midway-equipment/actions/workflows/build.yml) 自动测试和构建，也可手动运行。完成后从 Artifacts 下载安装包和便携版。构建不会创建 Release。
+推送到 main 和提交 PR 时，[Windows build](https://github.com/Aturan/midway-equipment/actions/workflows/build.yml) 自动测试和构建，也可手动运行。完成后从 Artifacts 分别下载 nsis 安装包和 bin 便携版。构建不会创建 Release。
 
 ## 手动发布与更新
 
 1. 在 [Publish Windows release](https://github.com/Aturan/midway-equipment/actions/workflows/release.yml) 选择 Run workflow 和 main 分支。
 2. 输入版本号，例如 2.0.0 或 v2.0.0。后续版本需高于所有已有版本标签。可选填说明或勾选预发布。
-3. 工作流运行 make sign，随后执行 make publish 生成一个标签、Release、更新日志及 latest.json。预发布不更新稳定版渠道。
+3. 工作流仅在临时检出目录中设置版本和更新签名。官方 [tauri-action](https://github.com/tauri-apps/tauri-action) 构建并上传安装包、签名、便携版和 latest.json，创建标签与 Release，并生成更新日志。预发布不更新稳定版渠道。
 
 release 环境仅开放 main，配置 TAURI_SIGNING_PRIVATE_KEY 与 TAURI_SIGNING_PRIVATE_KEY_PASSWORD 两个密钥。更新签名与系统代码签名相互独立。妥善备份私钥，避免旧客户端无法升级。
-
-本地签名测试需设置 RELEASE_VERSION 和上述签名变量。执行 make sign 后，设置 GITHUB_REPOSITORY、GITHUB_SHA，运行 make dry-run 检查清单和发布参数。dry-run 不会创建标签或发布。正式发布使用 GitHub CLI 与 GH_TOKEN，另支持 NOTES 和 PREVIEW 环境变量。
 
 正式版启动时检查最新稳定版，也可点击顶栏下载图标。发布首个稳定版前更新清单不可用。用户确认后下载并验证签名，安装后重启。Windows 便携版更新转为安装版。开发模式不自动更新。
 

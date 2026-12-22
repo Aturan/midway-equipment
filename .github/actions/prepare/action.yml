@@ -15,8 +15,6 @@ runs:
       with:
         workspaces: src-tauri
     - shell: bash
-      run: command -v make || choco install make -y
+      run: pnpm install --frozen-lockfile
     - shell: bash
-      run: |
-        make install
-        make test
+      run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
